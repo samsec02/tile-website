@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>tile — Arch Linux + Hyprland in one script</title>
+<meta name="description" content="Tile is one bash script that installs Arch Linux with an encrypted disk and a themed Hyprland desktop, and keeps it updated with signed releases.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cpolygon fill='%2388c0d0' points='10,0 70,0 70,10 80,10 80,170 70,170 70,180 10,180 10,170 0,170 0,10 10,10'/%3E%3Cpolygon fill='%2381a1c1' points='110,0 170,0 170,10 180,10 180,70 170,70 170,80 110,80 110,70 100,70 100,10 110,10'/%3E%3Cpolygon fill='%238fbcbb' points='110,100 170,100 170,110 180,110 180,170 170,170 170,180 110,180 110,170 100,170 100,110 110,110'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg:#1e242e; --fg:#eceff4; --muted:#616e88; --accent:#88c0d0; --accent2:#81a1c1;
+    --cyan:#8fbcbb; --green:#a3be8c; --yellow:#ebcb8b; --red:#bf616a; --sel:#3b4252;
+    --surface: color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --surface2: color-mix(in srgb, var(--fg) 9%, var(--bg));
+    --px: 6px;
+    --mono: "JetBrains Mono", "Fira Code", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--mono);
+    font-size: 15px; line-height: 1.7; transition: background .3s, color .3s;
+  }
+  ::selection { background: var(--sel); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .dim { color: var(--muted); }
+
+  /* pixel corners, the same steps as the logo and tilefetch */
+  .px {
+    clip-path: polygon(var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+      100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%,
+      var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)), 0 var(--px), var(--px) var(--px));
+  }
+
+  /* ---- bar (Waybar) ---- */
+  .bar { position: sticky; top: 0; z-index: 10; padding: 8px 0;
+         background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px); }
+  .bar .wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .pill { background: var(--surface2); padding: 4px 12px; display: inline-flex; align-items: center; gap: 10px; }
+  .pill svg { width: 13px; height: 13px; }
+  .ws span { color: var(--muted); }
+  .ws span.on { color: var(--bg); background: var(--accent); padding: 0 7px; }
+  .grow { flex: 1; }
+  .bar nav { display: flex; gap: 8px; }
+  .bar nav a { color: var(--fg); }
+  .bar nav a:hover { color: var(--accent); text-decoration: none; }
+  @media (max-width: 720px) { .bar nav, .clock { display: none; } }
+
+  /* ---- hero ---- */
+  .hero { padding: 96px 24px 56px; display: grid; grid-template-columns: auto 1fr; gap: 56px; align-items: center; }
+  .hero > * { min-width: 0; }
+  .mark { width: max-content; }
+  .logo { width: 150px; height: 150px; display: block; }
+  .logo .t1 { fill: var(--accent); } .logo .t2 { fill: var(--accent2); } .logo .t3 { fill: var(--cyan); }
+  .logo polygon { transition: fill .3s; }
+  .word { letter-spacing: .9em; color: var(--muted); font-size: 14px; margin-top: 14px; text-align: center; padding-left: .9em; }
+  h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { color: var(--muted); margin-top: 16px; max-width: 560px; }
+  .cmd { margin-top: 28px; display: flex; align-items: center; gap: 16px; background: var(--surface2);
+         padding: 14px 16px; max-width: 600px; font-size: 14px; overflow-x: auto; white-space: nowrap; }
+  .cmd code { flex: 1; }
+  .cmd code::before { content: "$ "; color: var(--green); }
+  .cmd button { font: inherit; font-size: 12px; color: var(--bg); background: var(--accent); border: 0;
+                padding: 4px 12px; cursor: pointer; }
+  .cmd button:hover { background: var(--accent2); }
+  @media (max-width: 620px) { .cmd { white-space: normal; } .cmd code { word-break: break-all; } }
+  .links { margin-top: 14px; font-size: 13px; }
+  .links a { margin-right: 18px; }
+  @media (max-width: 720px) { .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 48px; } .logo { width: 88px; height: 88px; } .word { font-size: 12px; } }
+
+  /* ---- sections ---- */
+  section { padding: 56px 0; }
+  .label { font-size: 12px; color: var(--muted); letter-spacing: .15em; text-transform: uppercase; margin-bottom: 8px; }
+  .label b { color: var(--accent); font-weight: 400; }
+  h2 { font-size: 22px; font-weight: 700; margin-bottom: 24px; }
+
+  .shot { background: var(--surface); padding: 10px; }
+  .shot img { width: 100%; display: block; }
+  figcaption { font-size: 12px; color: var(--muted); padding: 8px 4px 0; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); padding: 20px 20px 22px; }
+  .card h3 { font-size: 14px; color: var(--accent); margin-bottom: 6px; font-weight: 700; }
+  .card p { font-size: 13px; color: color-mix(in srgb, var(--fg) 72%, var(--bg)); }
+  .card:nth-child(3n+2) h3 { color: var(--accent2); }
+  .card:nth-child(3n) h3 { color: var(--cyan); }
+
+  /* ---- themes ---- */
+  .themes { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+  .families { display: grid; gap: 8px; }
+  .family { background: var(--surface); padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+  .family .name { flex: 1; font-size: 13px; }
+  .family button { font: inherit; font-size: 11px; border: 0; cursor: pointer; padding: 5px 10px;
+                   display: inline-flex; align-items: center; gap: 6px; }
+  .family button i { width: 10px; height: 10px; display: inline-block; }
+  .family button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+  .swatches { display: flex; gap: 6px; margin-top: 14px; }
+  .swatches span { width: 26px; height: 14px; }
+  @media (max-width: 820px) { .themes { grid-template-columns: 1fr; } }
+
+  /* ---- commands (tilefetch look) ---- */
+  .term { background: var(--surface); padding: 22px 24px; font-size: 13px; }
+  .term .row { display: grid; grid-template-columns: 190px 1fr; gap: 16px; padding: 3px 0; }
+  .term .row b { color: var(--accent); font-weight: 700; }
+  .term .row:nth-child(3n+2) b { color: var(--accent2); }
+  .term .row:nth-child(3n) b { color: var(--cyan); }
+  .term .prompt { color: var(--muted); margin-bottom: 12px; }
+  .term .prompt span { color: var(--green); }
+  @media (max-width: 620px) { .term .row { grid-template-columns: 1fr; gap: 0; padding: 6px 0; } }
+
+  /* ---- steps ---- */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .step { background: var(--surface); padding: 16px; }
+  .step .n { color: var(--accent); font-size: 12px; }
+  .step h3 { font-size: 14px; margin: 2px 0 10px; }
+  .step img { width: 100%; display: block; margin-top: 12px; }
+  @media (max-width: 820px) { .steps { grid-template-columns: 1fr; } }
+
+  .key { background: var(--surface2); padding: 12px 16px; font-size: 12px; overflow-x: auto; white-space: nowrap; margin-top: 16px; }
+  .key span { color: var(--muted); }
+
+  .warn { background: color-mix(in srgb, var(--red) 14%, var(--bg)); padding: 14px 18px; font-size: 13px; }
+  .warn b { color: var(--red); }
+
+  footer { padding: 40px 0 56px; font-size: 12px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="wrap">
+    <span class="pill px"><svg viewBox="0 0 180 180" aria-hidden="true"><polygon fill="var(--accent)" points="10,0 70,0 70,10 80,10 80,170 70,170 70,180 10,180 10,170 0,170 0,10 10,10"/><polygon fill="var(--accent2)" points="110,0 170,0 170,10 180,10 180,70 170,70 170,80 110,80 110,70 100,70 100,10 110,10"/><polygon fill="var(--cyan)" points="110,100 170,100 170,110 180,110 180,170 170,170 170,180 110,180 110,170 100,170 100,110 110,110"/></svg>tile</span>
+    <span class="pill px ws" aria-hidden="true"><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span></span>
+    <span class="grow"></span>
+    <span class="pill px clock" id="clock">--:--</span>
+    <span class="grow"></span>
+    <nav class="pill px"><a href="#features">features</a><a href="#themes">themes</a><a href="#commands">commands</a><a href="#install">install</a></nav>
+    <span class="pill px" id="theme-name">Nordic Frost</span>
+  </div>
+</div>
+
+<main>
+  <div class="wrap hero">
+    <div class="mark">
+      <svg class="logo" viewBox="0 0 180 180" role="img" aria-label="Tile logo">
+        <polygon class="t1" points="10,0 70,0 70,10 80,10 80,170 70,170 70,180 10,180 10,170 0,170 0,10 10,10"/>
+        <polygon class="t2" points="110,0 170,0 170,10 180,10 180,70 170,70 170,80 110,80 110,70 100,70 100,10 110,10"/>
+        <polygon class="t3" points="110,100 170,100 170,110 180,110 180,170 170,170 170,180 110,180 110,170 100,170 100,110 110,110"/>
+      </svg>
+      <div class="word">tile</div>
+    </div>
+    <div>
+      <h1>Arch Linux with Hyprland,<br>installed by <em>one bash script</em>.</h1>
+      <p class="lead">Boot the Arch ISO, run it, answer a few questions. You get an encrypted system with a themed tiling desktop, and one command keeps all of it up to date with signed releases.</p>
+      <div class="cmd px">
+        <code id="cmd">curl -LO https://arch.stromen.se/tile.sh &amp;&amp; bash tile.sh</code>
+        <button type="button" id="copy" class="px">copy</button>
+      </div>
+      <p class="links"><a href="https://github.com/samsec02/tile">github</a><a href="https://github.com/samsec02/tile#readme">readme</a><span class="dim">v3.7 · one file · ~4,400 lines</span></p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <figure class="shot px">
+      <img id="shot" src="screenshots/2026-12-06_17-43-10.png" alt="The Tile desktop in the current theme">
+      <figcaption id="shot-caption">Nordic Frost — Dark</figcaption>
+    </figure>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <p class="label"><b>01</b> / what you get</p>
+      <h2>A complete system, not a dotfiles repo.</h2>
+      <div class="grid">
+        <div class="card px"><h3>Encrypted disk</h3><p>LUKS2 with Btrfs subvolumes, zstd compression and zram swap. Optional snapshots before and after every pacman run.</p></div>
+        <div class="card px"><h3>Hyprland desktop</h3><p>Lua config, Waybar, fuzzel, mako, hyprlock and hypridle. Displays run at their highest refresh rate.</p></div>
+        <div class="card px"><h3>Hardware detection</h3><p>Reads the CPU, GPU and battery, then picks drivers, microcode and power profiles. Unknown hardware gets a few questions.</p></div>
+        <div class="card px"><h3>CachyOS kernel</h3><p>Optional low-latency kernel from a pinned, signed repository. Arch's kernel stays as a backup boot entry.</p></div>
+        <div class="card px"><h3>34-app picker</h3><p>A checklist of Flathub apps: chat, office, creative, security, gaming. Sandboxed, and changeable later with tile-apps.</p></div>
+        <div class="card px"><h3>Secure by default</h3><p>Firewall on, root locked, encrypted DNS over TLS through Quad9, Cloudflare or AdGuard.</p></div>
+        <div class="card px"><h3>Signed updates</h3><p>tile-update updates packages, apps and Tile itself, and only runs releases signed with the release key.</p></div>
+        <div class="card px"><h3>Keeps your edits</h3><p>Configs you changed are never overwritten. Tile's newer version waits next to yours as .tile-new.</p></div>
+        <div class="card px"><h3>Health check</h3><p>tile-doctor checks services, disk, DNS, kernel and apps, and prints the command that usually fixes each warning.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="themes">
+    <div class="wrap">
+      <p class="label"><b>02</b> / themes</p>
+      <h2>Ten themes. One key.</h2>
+      <div class="themes">
+        <div>
+          <div class="families" id="families"></div>
+          <p class="dim" style="font-size:12px;margin-top:14px">SUPER + T opens the theme menu. The bar, borders, terminal and wallpaper change together. Try them here: this page switches too.</p>
+          <div class="swatches" aria-hidden="true">
+            <span style="background:var(--accent)"></span><span style="background:var(--accent2)"></span><span style="background:var(--cyan)"></span>
+            <span style="background:var(--green)"></span><span style="background:var(--yellow)"></span><span style="background:var(--red)"></span>
+          </div>
+        </div>
+        <figure class="shot px">
+          <img id="shot2" src="screenshots/2026-12-06_17-43-10.png" alt="The desktop in the selected theme">
+          <figcaption id="shot2-caption">Nordic Frost — Dark</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="commands">
+    <div class="wrap">
+      <p class="label"><b>03</b> / commands</p>
+      <h2>Everything has a command.</h2>
+      <div class="term px">
+        <p class="prompt"><span>sam@archbox</span> ~ $ ls /usr/local/bin | grep tile</p>
+        <div class="row"><b>tile-update</b><span>Arch news, packages, Flatpaks and Tile itself. Shows the plan first.</span></div>
+        <div class="row"><b>tile-apps</b><span>Tick or untick apps in the catalog.</span></div>
+        <div class="row"><b>tile-dns</b><span>Encrypted DNS: Quad9, Cloudflare, AdGuard or off.</span></div>
+        <div class="row"><b>tile-kernel</b><span>Switch between Arch's kernel and CachyOS's.</span></div>
+        <div class="row"><b>tile-doctor</b><span>Health check that tells you the fix.</span></div>
+        <div class="row"><b>tile-theme</b><span>Switch between the ten themes, live.</span></div>
+        <div class="row"><b>tile-hardware</b><span>The machine at a glance, in your theme's colours. Also: tilefetch.</span></div>
+        <div class="row"><b>tile-update-check</b><span>What the update badge in the bar shows.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <p class="label"><b>04</b> / install</p>
+      <h2>From ISO to desktop in about five minutes.</h2>
+      <div class="steps">
+        <div class="step px"><span class="n">01</span><h3>Boot the Arch ISO</h3><p class="dim" style="font-size:13px">Run the two commands above. Tile checks the firmware, network and clock, and scans the hardware.</p><img src="screenshots/first-run.png" alt="The installer starting"></div>
+        <div class="step px"><span class="n">02</span><h3>Answer a few questions</h3><p class="dim" style="font-size:13px">Keyboard, time zone, drive, user, snapshots, kernel, apps, DNS. Everything has a sensible default.</p><img src="screenshots/kernel-selector.png" alt="The kernel question"></div>
+        <div class="step px"><span class="n">03</span><h3>Type ERASE and reboot</h3><p class="dim" style="font-size:13px">Tile shows the full plan, installs, and greets you on first login while the apps finish.</p><img src="screenshots/post-reboot.png" alt="A finished install"></div>
+      </div>
+      <div class="warn px" style="margin-top:16px"><b>Heads up.</b> Tile erases the entire drive you pick. It's a hobby project, made for my own machines, so expect the occasional rough edge.</div>
+    </div>
+  </section>
+
+  <section id="trust">
+    <div class="wrap">
+      <p class="label"><b>05</b> / trust</p>
+      <h2>Updates you can verify.</h2>
+      <div class="grid">
+        <div class="card px"><h3>Signed releases</h3><p>Every published tile.sh comes with a minisign signature. Installed machines refuse anything that doesn't match the release key.</p></div>
+        <div class="card px"><h3>Checked before it runs</h3><p>A new release is downloaded, validated and verified first. Only then does it replace anything, with backups of the files it changes.</p></div>
+        <div class="card px"><h3>Pinned third parties</h3><p>CachyOS's key is trusted only if it matches the fingerprint written in the script, and its repository sits below Arch's.</p></div>
+      </div>
+      <div class="key px"><span>release key </span>RWQkATKMPd30zb09ZGtL2DvQZghB5Y64j17xFv3iUhxpR3MQgVAuy0WM</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>tile, a hobby project by <a href="https://stromen.se">Samuel Ström</a></span>
+    <span><a href="https://github.com/samsec02/tile">github.com/samsec02/tile</a></span>
+  </div>
+</footer>
+
+<script>
+  const THEMES = [
+    ["tokyo",  "Tokyo Night",   ["1a1b26","c0caf5","565f89","7aa2f7","bb9af7","7dcfff","9ece6a","e0af68","f7768e","33467c"], ["e1e2e7","3760bf","8990b3","2e7de9","9854f1","007197","587539","8c6c3e","f52a65","b7c1e3"], ["17-42-17","17-42-23"]],
+    ["matcha", "Matcha Pastel", ["1b2620","e2f0e6","6c8a76","a3d9a5","d8f3dc","95d5b2","74c69d","e9edc9","f28482","2d4739"], ["f1f8f3","1b4332","74a88e","40916c","52b788","2d6a4f","2d6a4f","8c6c3e","d62828","cde5d5"], ["17-42-32","17-42-42"]],
+    ["sunset", "Sunset Ember",  ["2b140d","ffedd8","9c6644","ff8a3d","ffb703","ffd166","a7c957","ffb703","e63946","5c2c16"], ["fff6ee","5c2c16","b07d62","e65c00","fca311","b54708","587539","b54708","d62828","f9dcc4"], ["17-42-51","17-42-58"]],
+    ["nordic", "Nordic Frost",  ["1e242e","eceff4","616e88","88c0d0","81a1c1","8fbcbb","a3be8c","ebcb8b","bf616a","3b4252"], ["eceff4","2e3440","7b88a1","5e81ac","81a1c1","4c566a","6b8e4e","b48ead","bf616a","d8dee9"], ["17-43-10","17-43-17"]],
+    ["rose",   "Rose Quartz",   ["24141f","fce4ec","8e627a","f48fb1","ce93d8","f8bbd0","a5d6a7","ffe082","ef5350","4a2c40"], ["fdf2f6","5c1a36","a86480","d81b60","8e24aa","ad1457","2e7d32","9c6f00","c62828","f8bbd0"], ["17-43-26","17-43-34"]],
+  ];
+  const VARS = ["bg","fg","muted","accent","accent2","cyan","green","yellow","red","sel"];
+  const fam = document.getElementById("families");
+
+  function apply(i, mode) {
+    const t = THEMES[i], c = mode === "dark" ? t[2] : t[3];
+    VARS.forEach((v, k) => document.documentElement.style.setProperty("--" + v, "#" + c[k]));
+    const label = t[1] + " — " + (mode === "dark" ? "Dark" : "Light");
+    const src = "screenshots/2026-12-06_" + t[4][mode === "dark" ? 0 : 1] + ".png";
+    ["shot", "shot2"].forEach(id => { document.getElementById(id).src = src; document.getElementById(id + "-caption").textContent = label; });
+    document.getElementById("theme-name").textContent = t[1];
+    fam.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.key === t[0] + "-" + mode));
+    try { localStorage.setItem("tile-theme", t[0] + "-" + mode); } catch (e) {}
+  }
+
+  THEMES.forEach((t, i) => {
+    const row = document.createElement("div");
+    row.className = "family px";
+    row.innerHTML = '<span class="name">' + t[1] + "</span>";
+    ["dark", "light"].forEach(mode => {
+      const c = mode === "dark" ? t[2] : t[3];
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "px"; b.dataset.key = t[0] + "-" + mode;
+      b.style.background = "#" + c[0]; b.style.color = "#" + c[1];
+      b.innerHTML = '<i style="background:#' + c[3] + '"></i>' + mode;
+      b.addEventListener("click", () => apply(i, mode));
+      row.appendChild(b);
+    });
+    fam.appendChild(row);
+  });
+
+  let saved = "nordic-dark";
+  try { saved = localStorage.getItem("tile-theme") || saved; } catch (e) {}
+  const [sid, smode] = saved.split("-");
+  const si = THEMES.findIndex(t => t[0] === sid);
+  apply(si >= 0 ? si : 3, smode === "light" ? "light" : "dark");
+
+  const clock = document.getElementById("clock");
+  const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); };
+  tick(); setInterval(tick, 10000);
+
+  document.getElementById("copy").addEventListener("click", async e => {
+    const btn = e.currentTarget;
+    try { await navigator.clipboard.writeText(document.getElementById("cmd").textContent); btn.textContent = "copied"; }
+    catch (err) { btn.textContent = "failed"; }
+    setTimeout(() => { btn.textContent = "copy"; }, 1500);
+  });
+</script>
+</body>
+</html>
