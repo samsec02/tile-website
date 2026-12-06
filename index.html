@@ -350,16 +350,21 @@
   const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); };
   tick(); setInterval(tick, 10000);
 
-  // README: loaded from this same site (GitHub Pages serves the repo), so the
-  // page always shows the current README. A small Markdown renderer, made for
+  // README: loaded from the Tile repo's own GitHub Pages site, so this page
+  // always shows the current README. Its images (screenshots/...) load from
+  // this site first and fall back to the Tile repo if a file isn't here.
+  // A small Markdown renderer, made for
   // what the README uses: headings, lists, tables, code, links, images, alerts.
+  const README_SITE = "https://arch.stromen.se/";
   const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   // README anchors get a "readme-" prefix so they can't clash with this page's own sections
   const slug = t => "readme-" + t.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\w\- ]/g, "").trim().replace(/ /g, "-");
   function inline(t) {
     const codes = [];
     t = esc(t).replace(/`([^`]+)`/g, (m, c) => { codes.push("<code>" + c + "</code>"); return "\u0000" + (codes.length - 1) + "\u0000"; });
-    t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')
+    t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => /^https?:/.test(src)
+            ? '<img src="' + src + '" alt="' + alt + '" loading="lazy">'
+            : '<img src="' + src + '" alt="' + alt + '" loading="lazy" onerror="this.onerror=null;this.src=\'' + README_SITE + src + '\'">')
          .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, txt, href) =>
             '<a href="' + (href[0] === "#" ? "#readme-" + href.slice(1) : href) + '"' + (/^https?:/.test(href) ? ' rel="noopener"' : "") + ">" + txt + "</a>")
          .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
@@ -419,7 +424,7 @@
     flush();
     return { html: out.join("\n"), toc };
   }
-  fetch("README.md", { cache: "no-cache" })
+  fetch(README_SITE + "README.md", { cache: "no-cache" })
     .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(src => {
       const { html, toc } = render(src);
