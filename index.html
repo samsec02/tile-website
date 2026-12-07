@@ -162,6 +162,7 @@
 
   footer { padding: 40px 0 56px; font-size: 12px; color: var(--muted); }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+  footer .legal { flex-basis: 100%; margin-top: 8px; font-size: 11px; }
 </style>
 </head>
 <body>
@@ -306,15 +307,16 @@
   <div class="wrap">
     <span>tile, a hobby project by <a href="https://stromen.se">Samuel Ström</a></span>
     <span><a href="https://github.com/samsec02/tile">github.com/samsec02/tile</a></span>
+    <p class="legal">Tile is an independent project based on Arch Linux. It is not affiliated with or endorsed by the Arch Linux project. Arch Linux is a trademark of its respective owners.</p>
   </div>
 </footer>
 
 <script>
   const THEMES = [
+    ["nordic", "Nordic Frost",  ["1e242e","eceff4","616e88","88c0d0","81a1c1","8fbcbb","a3be8c","ebcb8b","bf616a","3b4252"], ["eceff4","2e3440","7b88a1","5e81ac","81a1c1","4c566a","6b8e4e","b48ead","bf616a","d8dee9"], ["17-43-10","17-43-17"]],
     ["tokyo",  "Tokyo Night",   ["1a1b26","c0caf5","565f89","7aa2f7","bb9af7","7dcfff","9ece6a","e0af68","f7768e","33467c"], ["e1e2e7","3760bf","8990b3","2e7de9","9854f1","007197","587539","8c6c3e","f52a65","b7c1e3"], ["17-42-17","17-42-23"]],
     ["matcha", "Matcha Pastel", ["1b2620","e2f0e6","6c8a76","a3d9a5","d8f3dc","95d5b2","74c69d","e9edc9","f28482","2d4739"], ["f1f8f3","1b4332","74a88e","40916c","52b788","2d6a4f","2d6a4f","8c6c3e","d62828","cde5d5"], ["17-42-32","17-42-42"]],
     ["sunset", "Sunset Ember",  ["2b140d","ffedd8","9c6644","ff8a3d","ffb703","ffd166","a7c957","ffb703","e63946","5c2c16"], ["fff6ee","5c2c16","b07d62","e65c00","fca311","b54708","587539","b54708","d62828","f9dcc4"], ["17-42-51","17-42-58"]],
-    ["nordic", "Nordic Frost",  ["1e242e","eceff4","616e88","88c0d0","81a1c1","8fbcbb","a3be8c","ebcb8b","bf616a","3b4252"], ["eceff4","2e3440","7b88a1","5e81ac","81a1c1","4c566a","6b8e4e","b48ead","bf616a","d8dee9"], ["17-43-10","17-43-17"]],
     ["rose",   "Rose Quartz",   ["24141f","fce4ec","8e627a","f48fb1","ce93d8","f8bbd0","a5d6a7","ffe082","ef5350","4a2c40"], ["fdf2f6","5c1a36","a86480","d81b60","8e24aa","ad1457","2e7d32","9c6f00","c62828","f8bbd0"], ["17-43-26","17-43-34"]],
   ];
   const VARS = ["bg","fg","muted","accent","accent2","cyan","green","yellow","red","sel"];
@@ -328,7 +330,6 @@
     ["shot", "shot2"].forEach(id => { document.getElementById(id).src = src; document.getElementById(id + "-caption").textContent = label; });
     document.getElementById("theme-name").textContent = t[1];
     fam.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.key === t[0] + "-" + mode));
-    try { localStorage.setItem("tile-theme", t[0] + "-" + mode); } catch (e) {}
   }
 
   THEMES.forEach((t, i) => {
@@ -347,11 +348,7 @@
     fam.appendChild(row);
   });
 
-  let saved = "nordic-dark";
-  try { saved = localStorage.getItem("tile-theme") || saved; } catch (e) {}
-  const [sid, smode] = saved.split("-");
-  const si = THEMES.findIndex(t => t[0] === sid);
-  apply(si >= 0 ? si : 3, smode === "light" ? "light" : "dark");
+  apply(0, "dark");   // Nordic Frost, dark: the default every visit
 
   const clock = document.getElementById("clock");
   const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); };
