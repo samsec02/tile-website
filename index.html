@@ -196,8 +196,7 @@
         <code id="cmd">curl -LO https://arch.stromen.se/tile.sh &amp;&amp; bash tile.sh</code>
         <button type="button" id="copy" class="px">copy</button>
       </div>
-      <p class="iso">Or boot the <a href="https://github.com/samsec02/tile/releases">Tile ISO</a> and type <code>tile</code>. <span class="tag px" style="--px:2px">experimental</span></p>
-      <p class="links"><a href="https://github.com/samsec02/tile">github</a><a href="https://github.com/samsec02/tile/releases">iso</a><a href="#readme">readme</a><span class="dim">v3.8.1 · one file · ~4,600 lines</span></p>
+      <p class="links"><a href="https://github.com/samsec02/tile">github</a><a href="#readme">readme</a><span class="dim">v3.8.1 · one file · ~4,600 lines</span></p>
     </div>
   </div>
 
@@ -270,12 +269,11 @@
       <p class="label"><b>04</b> / install</p>
       <h2>From ISO to desktop in about five minutes.</h2>
       <div class="steps">
-        <div class="step px"><span class="n">01</span><h3>Boot the Arch ISO</h3><p class="dim" style="font-size:13px">Run the two commands above, or boot the Tile ISO and type tile. Tile checks the firmware, network and clock, and scans the hardware.</p></div>
+        <div class="step px"><span class="n">01</span><h3>Boot the Arch ISO</h3><p class="dim" style="font-size:13px">Run the two commands above. Tile checks the firmware, network and clock, and scans the hardware.</p></div>
         <div class="step px"><span class="n">02</span><h3>Answer a few questions</h3><p class="dim" style="font-size:13px">Keyboard, time zone, drive, user, snapshots, kernel, apps, DNS. Everything has a sensible default.</p></div>
         <div class="step px"><span class="n">03</span><h3>Type ERASE and reboot</h3><p class="dim" style="font-size:13px">Tile shows the full plan, installs, and greets you on first login while the apps finish.</p></div>
       </div>
-      <div class="note px" style="margin-top:16px"><b>New: the Tile ISO.</b> <span class="tag px" style="--px:2px">experimental</span> The official Arch ISO with Tile built in, from <a href="https://github.com/samsec02/tile/releases">GitHub Releases</a>. Boot it, connect to the internet and type <code>tile</code>. It downloads the newest Tile and checks its signature before anything runs, and the installed system is the same as with the commands above. Tested in a virtual machine so far, not yet on much real hardware.</div>
-      <div class="warn px" style="margin-top:12px"><b>Heads up.</b> Tile erases the entire drive you pick. It's a hobby project, made for my own machines, so expect the occasional rough edge.</div>
+      <div class="warn px" style="margin-top:16px"><b>Heads up.</b> Tile erases the entire drive you pick. It's a hobby project, made for my own machines, so expect the occasional rough edge.</div>
     </div>
   </section>
 
@@ -284,7 +282,7 @@
       <p class="label"><b>05</b> / trust</p>
       <h2>Updates you can verify.</h2>
       <div class="grid">
-        <div class="card px"><h3>Signed releases</h3><p>Every published tile.sh and ISO comes with a post-quantum signature (minisign, SLH-DSA). Installed machines refuse anything that doesn't match the release key.</p></div>
+        <div class="card px"><h3>Signed releases</h3><p>Every published tile.sh comes with a post-quantum signature (minisign, SLH-DSA). Installed machines refuse anything that doesn't match the release key.</p></div>
         <div class="card px"><h3>Checked before it runs</h3><p>A new release is downloaded, validated and verified first. Only then does it replace anything, with backups of the files it changes.</p></div>
         <div class="card px"><h3>Pinned third parties</h3><p>CachyOS's key is trusted only if it matches the fingerprint written in the script, and its repository sits below Arch's.</p></div>
       </div>
